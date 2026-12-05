@@ -24,7 +24,7 @@ Settings, in ~/.config/neocities-shorts/config (KEY=value lines):
   SITE_URL=https://yoursite.neocities.org/
   NEOCITIES_API_KEY=...                     from your site's settings (or set it in the environment)
 """
-import datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
+import time, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 
 
 def config():
@@ -152,6 +152,38 @@ def delete(cfg, names, dry):
     for n in names: args += ['-d', f'filenames[]={n}']
     subprocess.run(args + ['https://neocities.org/api/delete'], capture_output=True, text=True)
 
+SHOT_DIRS = ['~/storage/pictures/Screenshots', '~/storage/dcim/Screenshots',
+             '~/storage/shared/Pictures/Screenshots', '~/storage/shared/DCIM/Screenshots']
+
+def screenshots():
+    found = {}
+    for d in SHOT_DIRS:
+        d = os.path.expanduser(d)
+        if os.path.isdir(d):
+            for f in os.listdir(d):
+                path = os.path.join(d, f)
+                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')): found[os.path.realpath(path)] = path
+    return sorted(found.values(), key=os.path.getmtime, reverse=True)
+
+def phone_screenshot(wait):
+    """Termux can't take screenshots, so use the newest one you took with the buttons;
+    wait=True waits (up to 3 minutes) for the next one instead."""
+    if not any(os.path.isdir(os.path.expanduser(d)) for d in SHOT_DIRS):
+        sys.exit('No screenshots folder found (run termux-setup-storage once)')
+    have = screenshots()
+    if wait:
+        sys.stdout.write('\r\033[KTake a screenshot now (power + volume down); waiting…'); sys.stdout.flush()
+        seen, end = set(have), time.time() + 180
+        while time.time() < end:
+            time.sleep(1)
+            new = [f for f in screenshots() if f not in seen]
+            if new: time.sleep(1.5); return new[0], 'got it'          # let Android finish writing it
+        sys.exit('\nNo new screenshot in 3 minutes')
+    if not have: sys.exit('No screenshots yet: take one (power + volume down), then run ss again, or ss -n to wait for one')
+    age = time.time() - os.path.getmtime(have[0])
+    ago = f'{int(age // 60)} min ago' if age < 3600 else f'{int(age // 3600)} h ago' if age < 86400 else f'{int(age // 86400)} days ago'
+    return have[0], f'your newest screenshot, from {ago}'
+
 def ask_caption():
     if not sys.stdin.isatty(): return ''
     sys.stdout.write('\r\033[K')                            # clear the progress bar's line first
@@ -167,6 +199,7 @@ def photo(args, dry):
     cfg = config()
     if not dry and not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY; add it to ~/.config/neocities-shorts/config')
     tmp = tempfile.mkdtemp(); raw = os.path.join(tmp, 'raw.jpg'); out = os.path.join(tmp, 'photo.jpg')
+    shot = ''
     tag = 'food' if '--food' in args else 'outfit' if '--outfit' in args else None
     words = [a for a in args if not a.startswith('-')]
     given = [w for w in words[:1] if os.path.isfile(os.path.expanduser(w))]   # an image to post instead
@@ -177,6 +210,8 @@ def photo(args, dry):
     if given:
         raw = os.path.expanduser(given[0])
         if not os.path.isfile(raw): sys.exit(f'No such file: {raw}')
+    elif '-s' in args and not shutil.which('screencapture'):   # the phone: Android won't let Termux grab the screen
+        raw, shot = phone_screenshot('-n' in args)
     elif '-s' in args:                       # a screenshot (macOS): the whole screen, or -i to drag over an area
         raw = os.path.join(tmp, 'raw.png')
         subprocess.run(['screencapture', '-x'] + (['-i'] if '-i' in args else []) + [raw])
@@ -210,7 +245,7 @@ def photo(args, dry):
                  'updates.json': os.path.join(tmp, 'updates.json')}, dry)
     delete(cfg, [o['src'] for o in old], dry)
     what = {'food': '🍜 food polaroid', 'outfit': '👗 outfit polaroid'}.get(tag, 'polaroid')
-    bar.done(f'✓ {what} posted' + (f': {caption}' if caption else '') + (f' (dry run: nothing uploaded; it is {out})' if dry else ''))
+    bar.done(f'✓ {what} posted' + (f' ({shot})' if shot else '') + (f': {caption}' if caption else '') + (f' (dry run: nothing uploaded; it is {out})' if dry else ''))
 
 def show(kind):
     cfg = config()

@@ -12,7 +12,8 @@ ln -sf "$here/p" "$bin/p"
 ln -sf "$here/v" "$bin/v"
 ln -sf "$here/f" "$bin/f"
 ln -sf "$here/o" "$bin/o"
-[ "$(uname)" = Darwin ] && ln -sf "$here/ss" "$bin/ss" && ln -sf "$here/cam" "$bin/cam"
+ln -sf "$here/ss" "$bin/ss"     # Mac: grabs the screen; phone: posts the screenshot you took
+[ "$(uname)" = Darwin ] && ln -sf "$here/cam" "$bin/cam"
 [ "$(uname)" = Darwin ] || ln -sf "$here/pm" "$bin/pm"   # note: shadows Android's pm (still at /system/bin/pm)
 cfg="$HOME/.config/neocities-shorts/config"
 if [ ! -f "$cfg" ]; then
