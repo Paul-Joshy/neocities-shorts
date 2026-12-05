@@ -2,9 +2,11 @@
 """neocities-shorts: post a status or a short thought to a Neocities site from any
 terminal (made for Termux), without rebuilding the site.
 
-  status "making tea"        set your status          status    show it
-  thought "a short thought"  post a thought           thought   show the latest five
-  thought '$ ls -la'         post a shell one-liner
+  s making tea               set your status           (s alone asks you, any characters fine)
+  t a short thought          post a thought            (t alone asks you)
+  s -l / t -l                show the status / the latest five thoughts
+  t '$ ls -la'               post a shell one-liner    (or type it at the t prompt)
+  status / thought           longer names for s / t
 
 It reads the small data files your site uses (updates.json, thoughts.json), adds your
 post, and uploads them straight back to Neocities. Nothing else on the site is touched,
@@ -93,5 +95,11 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     dry = '--dry-run' in args; args = [a for a in args if a != '--dry-run']
     if not args or args[0] not in ('status', 'thought'): sys.exit(__doc__)
-    kind, text = args[0], ' '.join(args[1:]).strip()
-    post(kind, text, dry) if text else show(kind)
+    kind, rest = args[0], args[1:]
+    if rest[:1] in (['-l'], ['--list']): show(kind); sys.exit()
+    text = ' '.join(rest).strip()
+    if not text:                        # nothing given: ask, so any characters are fine
+        try: text = input("What's on your mind? " if kind == 'thought' else "What are you up to? ").strip()
+        except (EOFError, KeyboardInterrupt): print(); sys.exit()
+        if not text: sys.exit('Nothing to post')
+    post(kind, text, dry)

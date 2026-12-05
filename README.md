@@ -4,12 +4,13 @@ Post a status or a short thought to your Neocities site from any terminal. Made 
 [Termux](https://termux.dev) on Android, so you can update your site from your phone.
 
 ```sh
-status "making tea"              # set your status
-status                           # show it
-thought "is ai the new religion?" # post a short thought
-thought '$ ls -la'               # a shell one-liner (single quotes keep the $ safe)
-thought                          # show the latest five
+s making tea                  # set your status (no quotes needed)
+t is ai the new religion      # post a short thought
+t                             # asks "What's on your mind?" — type anything, apostrophes and all
+s -l / t -l                   # show your status / the latest five thoughts
 ```
+
+`status` and `thought` are longer names for `s` and `t`.
 
 Each post shows a little progress bar: reading the site, writing, uploading.
 
