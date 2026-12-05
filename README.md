@@ -59,7 +59,7 @@ sticky note stuck on the corner instead; captions are at most 25 words), uploade
 `now/polaroids/` and listed in `now.json` (`{"photos": [{id, time, caption, src, tag}]}`, newest
 first). When the whole site goes over 900 MB (Neocities' free plan is 1000 MB; set
 `SPACE_LIMIT_MB` in the config to change it), the oldest polaroids are deleted to make room, but
-the newest 10 always stay. `shorts.py tidy` runs that check on its own. The newest is also `now/photo.jpg`, and
+the newest 10 always stay. The check runs after every post (photos, status, thoughts, voice notes); `shorts.py tidy` runs it on its own. The newest is also `now/photo.jpg`, and
 `updates.json` → `photo` has its time, caption and path.
 
 

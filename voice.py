@@ -21,7 +21,7 @@ Settings, in ~/.config/neocities-shorts/config:
 import curses, datetime as dt, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from shorts import config, fetch, upload, now_iso  # noqa: E402
+from shorts import config, fetch, upload, now_iso, tidy  # noqa: E402
 
 class Recorder:
     def __init__(self):
@@ -149,4 +149,5 @@ def tui(scr, dry):
 
 if __name__ == '__main__':
     dry = '--dry-run' in sys.argv
-    print(curses.wrapper(tui, dry))
+    msg = curses.wrapper(tui, dry); print(msg)
+    if msg.startswith('✓'): tidy(dry, quiet=True)      # outside the TUI so its message shows cleanly

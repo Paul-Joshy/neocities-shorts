@@ -90,6 +90,7 @@ def post(kind, text, dry):
     files['updates.json'] = os.path.join(tmp, 'updates.json')
     bar.next(); upload(cfg, files, dry)
     bar.done(f'✓ {kind} posted{" (dry run: nothing uploaded; files in " + tmp + ")" if dry else ""}: {text}')
+    tidy(dry, quiet=True)
 
 STACK = 'now/polaroids'      # folder on the site for the polaroids
 SPACE_MB = 900               # when the whole site is bigger than this, the oldest polaroids go (Neocities' free plan is 1000 MB)
@@ -219,19 +220,24 @@ def show(kind):
     else:
         for t in fetch(cfg, 'thoughts.json')[:5]: print(f"{t['time'][:16].replace('T', ' ')}  {t['text']}")
 
-def tidy(dry):
-    """Delete the oldest polaroids if the site is over its space limit (run after every Mac publish)."""
+def tidy(dry, quiet=False):
+    """Delete the oldest polaroids if the site is over its space limit. Runs after every post
+    (s, t, v, and the photo commands) and every Mac publish; quiet: say something only if it deletes."""
     cfg = config()
-    if not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY')
-    now = fetch(cfg, 'now.json')
+    def say(msg, fail=False):
+        if not quiet or not fail and 'deleted' in msg: print(msg)
+    if not cfg['NEOCITIES_API_KEY']: return say('No NEOCITIES_API_KEY', True)
+    try: now = json.load(urllib.request.urlopen(cfg['SITE_URL'] + f'now.json?t={int(dt.datetime.now().timestamp())}', timeout=20))
+    except Exception: return say('Could not read now.json; deleted nothing', True)
     keep, drop, used = make_room(cfg, now.get('photos', []))
-    if used is None: sys.exit('Could not read the site\'s file list; deleted nothing')
-    if not drop: print(f'✓ space ok: {used:.0f} MB used'); return
+    if used is None: return say("Could not read the site's file list; deleted nothing", True)
+    if not drop: return say(f'✓ space ok: {used:.0f} MB used')
     now['photos'] = keep
     tmp = tempfile.mkdtemp(); json.dump(now, open(os.path.join(tmp, 'now.json'), 'w'), ensure_ascii=False)
-    upload(cfg, {'now.json': os.path.join(tmp, 'now.json')}, dry)
+    try: upload(cfg, {'now.json': os.path.join(tmp, 'now.json')}, dry)
+    except SystemExit: return say('Could not update now.json; deleted nothing', True)
     delete(cfg, [d['src'] for d in drop], dry)
-    print(f'✓ deleted the {len(drop)} oldest polaroid(s) to make room: {used:.0f} MB used' + (' (dry run)' if dry else ''))
+    say(f'✓ deleted the {len(drop)} oldest polaroid(s) to make room: {used:.0f} MB used' + (' (dry run)' if dry else ''))
 
 if __name__ == '__main__':
     args = sys.argv[1:]
