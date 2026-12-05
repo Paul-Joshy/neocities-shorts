@@ -9,6 +9,9 @@ t is ai the new religion      # post a short thought
 t                             # asks "What's on your mind?" — type anything, apostrophes and all
 s -l / t -l                   # show your status / the latest five thoughts
 p                             # take a selfie for your page (needs Termux:API); p ~/pic.jpg posts a file
+p at the beach                # words after any photo command become its description (alone, it asks; Enter skips)
+f ramen at home               # a food photo (main camera) with a 🍜 sticker
+o new jacket                  # an outfit photo (selfie camera; o -m for the main one) with a 👗 sticker
 ss                            # on a Mac: a screenshot of the whole screen (ss -i: drag over an area)
 cam                           # on a Mac: a photo from the webcam (brew install imagesnap)
 pm                            # the same with the main camera (shadows Android's pm, still at /system/bin/pm)
@@ -49,6 +52,13 @@ thought --dry-run "hello from my phone"
 ```
 
 ## What your site needs
+
+Every photo becomes a polaroid (square, white frame, the caption handwritten in
+[Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand), OFL, in `fonts/`), uploaded to
+`now/polaroids/` and listed in `now.json` (`{"photos": [{id, time, caption, src, tag}]}`, newest
+first, the last 60; older ones are deleted). The newest is also `now/photo.jpg`, and
+`updates.json` → `photo` has its time, caption and path.
+
 
 `updates.json` with a `status` object (`text`, `time`) and a `posts` list, and
 `thoughts.json`, a list of `{id, time, text}`, newest first, read by your pages.

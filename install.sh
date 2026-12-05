@@ -10,6 +10,8 @@ ln -sf "$here/thought" "$bin/t"
 ln -sf "$here/status" "$bin/s"
 ln -sf "$here/p" "$bin/p"
 ln -sf "$here/v" "$bin/v"
+ln -sf "$here/f" "$bin/f"
+ln -sf "$here/o" "$bin/o"
 [ "$(uname)" = Darwin ] && ln -sf "$here/ss" "$bin/ss" && ln -sf "$here/cam" "$bin/cam"
 [ "$(uname)" = Darwin ] || ln -sf "$here/pm" "$bin/pm"   # note: shadows Android's pm (still at /system/bin/pm)
 cfg="$HOME/.config/neocities-shorts/config"
@@ -26,4 +28,4 @@ CFG
   chmod 600 "$cfg"
   echo "Created $cfg: fill in SITE_URL and NEOCITIES_API_KEY."
 fi
-echo "Installed: s / status, t / thought, v (voice), p (selfie) / pm (main camera) (in $bin)"
+echo "Installed: s / status, t / thought, v (voice), f (food), o (outfit), p (selfie) / pm (main camera) (in $bin)"

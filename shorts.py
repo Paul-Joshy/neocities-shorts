@@ -6,9 +6,12 @@ terminal (made for Termux), without rebuilding the site.
   t a short thought          post a thought            (t alone asks you)
   s -l / t -l                show the status / the latest five thoughts
   t '$ ls -la'               post a shell one-liner    (or type it at the t prompt)
-  p                          take a selfie and make it your /now page's photo
+  p                          take a selfie and post it as a polaroid on your /now page
   pm                         the same with the main camera
   p ~/pic.jpg                post an existing image instead
+  p at the beach             words after it become the photo's description (alone, it asks; Enter skips)
+  f / f ramen at home        a food photo (main camera), with a 🍜 sticker
+  o / o new jacket           an outfit photo (selfie camera; o -m for the main one), with a 👗 sticker
   ss / ss -i                 (macOS) a screenshot of the whole screen / of an area you drag over
   cam                        (macOS) a photo from the webcam (needs imagesnap)
   status / thought           longer names for s / t
@@ -88,12 +91,44 @@ def post(kind, text, dry):
     bar.next(); upload(cfg, files, dry)
     bar.done(f'✓ {kind} posted{" (dry run: nothing uploaded; files in " + tmp + ")" if dry else ""}: {text}')
 
+STACK = 'now/polaroids'      # folder on the site for the polaroids
+KEEP = 60                    # polaroids kept; older ones are deleted from the site
+FONT = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'fonts', 'PatrickHand-Regular.ttf')
+
+def polaroid(raw, out, caption, when):
+    """Square crop, a touch of warmth, a white frame, and the caption handwritten underneath."""
+    cap = caption if len(caption) <= 70 else caption[:69].rstrip() + '…'
+    size = 64 if len(cap) <= 26 else max(32, int(64 * 26 / len(cap)))
+    return subprocess.run(['magick', raw, '-auto-orient', '-strip', '-resize', '900x900^', '-gravity', 'center',
+                           '-extent', '900x900', '-modulate', '102,92', '-fill', '#f3e2c8', '-colorize', '6%',
+                           '-bordercolor', '#fbf9f3', '-border', '44', '-gravity', 'south', '-background', '#fbf9f3',
+                           '-splice', '0x190', '-font', FONT,
+                           '-fill', '#2b2b2b', '-pointsize', str(size), '-gravity', 'southwest', '-annotate', '+52+92', cap,
+                           '-fill', '#9a948a', '-pointsize', '38', '-gravity', 'southeast', '-annotate', '+52+48', when,
+                           '-quality', '84', out], capture_output=True, text=True)
+
+def delete(cfg, names, dry):
+    if dry or not names: return
+    args = ['curl', '-sS', '-H', f'Authorization: Bearer {cfg["NEOCITIES_API_KEY"]}']
+    for n in names: args += ['-d', f'filenames[]={n}']
+    subprocess.run(args + ['https://neocities.org/api/delete'], capture_output=True, text=True)
+
+def ask_caption():
+    if not sys.stdin.isatty(): return ''
+    sys.stdout.write('\r\033[K')                            # clear the progress bar's line first
+    try: return input('Description (Enter to skip): ').strip()
+    except (EOFError, KeyboardInterrupt): print(); return ''
+
 def photo(args, dry):
-    """Take a photo (or use the image given), clean it, and make it the /now page's photo."""
+    """Take a photo (or use the image given), clean it, and post it: as the /now page's photo,
+    as a polaroid with an optional one-line caption (--food / --outfit add a sticker)."""
     cfg = config()
     if not dry and not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY; add it to ~/.config/neocities-shorts/config')
     tmp = tempfile.mkdtemp(); raw = os.path.join(tmp, 'raw.jpg'); out = os.path.join(tmp, 'photo.jpg')
-    given = [a for a in args if not a.startswith('-')]
+    tag = 'food' if '--food' in args else 'outfit' if '--outfit' in args else None
+    words = [a for a in args if not a.startswith('-')]
+    given = [w for w in words[:1] if os.path.isfile(os.path.expanduser(w))]   # an image to post instead
+    caption = ' '.join(words[len(given):]).strip()
     bar = Bar(['taking the photo' if not given else 'reading the photo', 'cleaning it up', 'reading the site', 'uploading'])
     bar.next()
     if given:
@@ -111,15 +146,28 @@ def photo(args, dry):
         cam = '0' if '-m' in args else '1'    # selfie camera by default; -m (pm) for the main camera
         subprocess.run(['termux-camera-photo', '-c', cam, raw], capture_output=True, timeout=60)
         if not os.path.isfile(raw) or os.path.getsize(raw) == 0: sys.exit('The camera gave nothing back (is the Termux:API app allowed to use the camera?)')
+    if not caption and not words: caption = ask_caption()
     bar.next()
-    # upright, no metadata (no location, no camera details), web-sized
-    r = subprocess.run(['magick', raw, '-auto-orient', '-strip', '-resize', '1600x1600>', '-quality', '82', out], capture_output=True, text=True)
+    # a polaroid: upright, no metadata (no location, no camera details), web-sized
+    stamp = now_iso(); pid = re.sub(r'\D', '', stamp[:19])
+    r = polaroid(raw, out, caption, dt.datetime.now().strftime('%-d %b'))
     if r.returncode: sys.exit(f'Could not process the photo: {r.stderr.strip()}')
-    bar.next(); updates = fetch(cfg, 'updates.json')
-    updates['photo'] = {'time': now_iso()}
+    bar.next()
+    try: now = fetch(cfg, 'now.json')
+    except SystemExit: now = {}
+    updates = fetch(cfg, 'updates.json')
+    path = f'{STACK}/{pid}.jpg'
+    items = [{'id': pid, 'time': stamp, 'caption': caption, 'src': path, 'tag': tag}] + now.get('photos', [])
+    now['photos'], old = items[:KEEP], items[KEEP:]
+    updates['photo'] = {'time': stamp, 'caption': caption, 'src': path}
+    json.dump(now, open(os.path.join(tmp, 'now.json'), 'w'), ensure_ascii=False)
     json.dump(updates, open(os.path.join(tmp, 'updates.json'), 'w'), ensure_ascii=False)
-    bar.next(); upload(cfg, {'now/photo.jpg': out, 'updates.json': os.path.join(tmp, 'updates.json')}, dry)
-    bar.done(f'✓ photo posted{" (dry run: nothing uploaded; it is " + out + ")" if dry else ""}')
+    bar.next()
+    upload(cfg, {path: out, 'now/photo.jpg': out, 'now.json': os.path.join(tmp, 'now.json'),
+                 'updates.json': os.path.join(tmp, 'updates.json')}, dry)
+    delete(cfg, [o['src'] for o in old], dry)
+    what = {'food': '🍜 food polaroid', 'outfit': '👗 outfit polaroid'}.get(tag, 'polaroid')
+    bar.done(f'✓ {what} posted' + (f': {caption}' if caption else '') + (f' (dry run: nothing uploaded; it is {out})' if dry else ''))
 
 def show(kind):
     cfg = config()
