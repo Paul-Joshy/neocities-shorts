@@ -9,7 +9,8 @@ t is ai the new religion      # post a short thought
 t                             # asks "What's on your mind?" — type anything, apostrophes and all
 s -l / t -l                   # show your status / the latest five thoughts
 p                             # take a selfie for your page (needs Termux:API); p ~/pic.jpg posts a file
-ss                            # on a Mac: a screenshot of an area you drag over (ss -f: full screen)
+ss                            # on a Mac: a screenshot of the whole screen (ss -i: drag over an area)
+cam                           # on a Mac: a photo from the webcam (brew install imagesnap)
 pm                            # the same with the main camera (shadows Android's pm, still at /system/bin/pm)
 ```
 

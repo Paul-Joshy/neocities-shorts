@@ -9,7 +9,8 @@ terminal (made for Termux), without rebuilding the site.
   p                          take a selfie and make it your /now page's photo
   pm                         the same with the main camera
   p ~/pic.jpg                post an existing image instead
-  ss / ss -f                 (macOS) a screenshot of an area you drag over / the full screen
+  ss / ss -i                 (macOS) a screenshot of the whole screen / of an area you drag over
+  cam                        (macOS) a photo from the webcam (needs imagesnap)
   status / thought           longer names for s / t
 
 It reads the small data files your site uses (updates.json, thoughts.json), adds your
@@ -98,10 +99,14 @@ def photo(args, dry):
     if given:
         raw = os.path.expanduser(given[0])
         if not os.path.isfile(raw): sys.exit(f'No such file: {raw}')
-    elif '-s' in args:                       # a screenshot (macOS): drag over an area, or -f for the full screen
+    elif '-s' in args:                       # a screenshot (macOS): the whole screen, or -i to drag over an area
         raw = os.path.join(tmp, 'raw.png')
-        subprocess.run(['screencapture', '-x'] + ([] if '-f' in args else ['-i']) + [raw])
-        if not os.path.isfile(raw): sys.exit('No screenshot taken')
+        subprocess.run(['screencapture', '-x'] + (['-i'] if '-i' in args else []) + [raw])
+        if not os.path.isfile(raw): sys.exit('No screenshot taken (does your terminal have Screen Recording permission?)')
+    elif '-w' in args:                       # the webcam (macOS, needs imagesnap)
+        raw = os.path.join(tmp, 'raw.jpg')
+        subprocess.run(['imagesnap', '-q', '-w', '1', raw], capture_output=True, timeout=30)
+        if not os.path.isfile(raw): sys.exit('The webcam gave nothing back (does your terminal have Camera permission?)')
     else:
         cam = '0' if '-m' in args else '1'    # selfie camera by default; -m (pm) for the main camera
         subprocess.run(['termux-camera-photo', '-c', cam, raw], capture_output=True, timeout=60)
