@@ -6,8 +6,9 @@ terminal (made for Termux), without rebuilding the site.
   t a short thought          post a thought            (t alone asks you)
   s -l / t -l                show the status / the latest five thoughts
   t '$ ls -la'               post a shell one-liner    (or type it at the t prompt)
-  p                          take a photo and make it your /now page's photo
-  p -f / p ~/pic.jpg         front camera / an existing image instead
+  p                          take a selfie and make it your /now page's photo
+  pm                         the same with the main camera
+  p ~/pic.jpg                post an existing image instead
   status / thought           longer names for s / t
 
 It reads the small data files your site uses (updates.json, thoughts.json), adds your
@@ -97,7 +98,7 @@ def photo(args, dry):
         raw = os.path.expanduser(given[0])
         if not os.path.isfile(raw): sys.exit(f'No such file: {raw}')
     else:
-        cam = '1' if '-f' in args else '0'
+        cam = '0' if '-m' in args else '1'    # selfie camera by default; -m (pm) for the main camera
         subprocess.run(['termux-camera-photo', '-c', cam, raw], capture_output=True, timeout=60)
         if not os.path.isfile(raw) or os.path.getsize(raw) == 0: sys.exit('The camera gave nothing back (is the Termux:API app allowed to use the camera?)')
     bar.next()

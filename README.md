@@ -8,7 +8,8 @@ s making tea                  # set your status (no quotes needed)
 t is ai the new religion      # post a short thought
 t                             # asks "What's on your mind?" — type anything, apostrophes and all
 s -l / t -l                   # show your status / the latest five thoughts
-p                             # take a photo (needs Termux:API) for your page; p -f front camera, p ~/pic.jpg a file
+p                             # take a selfie for your page (needs Termux:API); p ~/pic.jpg posts a file
+pm                            # the same with the main camera (shadows Android's pm, still at /system/bin/pm)
 ```
 
 `status` and `thought` are longer names for `s` and `t`.
