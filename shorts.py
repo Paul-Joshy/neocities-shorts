@@ -6,6 +6,8 @@ terminal (made for Termux), without rebuilding the site.
   t a short thought          post a thought            (t alone asks you)
   s -l / t -l                show the status / the latest five thoughts
   t '$ ls -la'               post a shell one-liner    (or type it at the t prompt)
+  p                          take a photo and make it your /now page's photo
+  p -f / p ~/pic.jpg         front camera / an existing image instead
   status / thought           longer names for s / t
 
 It reads the small data files your site uses (updates.json, thoughts.json), adds your
@@ -83,6 +85,31 @@ def post(kind, text, dry):
     bar.next(); upload(cfg, files, dry)
     bar.done(f'✓ {kind} posted{" (dry run: nothing uploaded; files in " + tmp + ")" if dry else ""}: {text}')
 
+def photo(args, dry):
+    """Take a photo (or use the image given), clean it, and make it the /now page's photo."""
+    cfg = config()
+    if not dry and not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY; add it to ~/.config/neocities-shorts/config')
+    tmp = tempfile.mkdtemp(); raw = os.path.join(tmp, 'raw.jpg'); out = os.path.join(tmp, 'photo.jpg')
+    given = [a for a in args if not a.startswith('-')]
+    bar = Bar(['taking the photo' if not given else 'reading the photo', 'cleaning it up', 'reading the site', 'uploading'])
+    bar.next()
+    if given:
+        raw = os.path.expanduser(given[0])
+        if not os.path.isfile(raw): sys.exit(f'No such file: {raw}')
+    else:
+        cam = '1' if '-f' in args else '0'
+        subprocess.run(['termux-camera-photo', '-c', cam, raw], capture_output=True, timeout=60)
+        if not os.path.isfile(raw) or os.path.getsize(raw) == 0: sys.exit('The camera gave nothing back (is the Termux:API app allowed to use the camera?)')
+    bar.next()
+    # upright, no metadata (no location, no camera details), web-sized
+    r = subprocess.run(['magick', raw, '-auto-orient', '-strip', '-resize', '1600x1600>', '-quality', '82', out], capture_output=True, text=True)
+    if r.returncode: sys.exit(f'Could not process the photo: {r.stderr.strip()}')
+    bar.next(); updates = fetch(cfg, 'updates.json')
+    updates['photo'] = {'time': now_iso()}
+    json.dump(updates, open(os.path.join(tmp, 'updates.json'), 'w'), ensure_ascii=False)
+    bar.next(); upload(cfg, {'now/photo.jpg': out, 'updates.json': os.path.join(tmp, 'updates.json')}, dry)
+    bar.done(f'✓ photo posted{" (dry run: nothing uploaded; it is " + out + ")" if dry else ""}')
+
 def show(kind):
     cfg = config()
     if kind == 'status':
@@ -94,6 +121,7 @@ def show(kind):
 if __name__ == '__main__':
     args = sys.argv[1:]
     dry = '--dry-run' in args; args = [a for a in args if a != '--dry-run']
+    if args[:1] == ['photo']: photo(args[1:], dry); sys.exit()
     if not args or args[0] not in ('status', 'thought'): sys.exit(__doc__)
     kind, rest = args[0], args[1:]
     if rest[:1] in (['-l'], ['--list']): show(kind); sys.exit()

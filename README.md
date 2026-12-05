@@ -8,6 +8,7 @@ s making tea                  # set your status (no quotes needed)
 t is ai the new religion      # post a short thought
 t                             # asks "What's on your mind?" — type anything, apostrophes and all
 s -l / t -l                   # show your status / the latest five thoughts
+p                             # take a photo (needs Termux:API) for your page; p -f front camera, p ~/pic.jpg a file
 ```
 
 `status` and `thought` are longer names for `s` and `t`.
