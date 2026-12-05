@@ -57,7 +57,9 @@ Every photo becomes a polaroid (square, white frame, the caption handwritten in
 [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand), OFL, in `fonts/`; a caption over 28 characters goes on a yellow
 sticky note stuck on the corner instead; captions are at most 25 words), uploaded to
 `now/polaroids/` and listed in `now.json` (`{"photos": [{id, time, caption, src, tag}]}`, newest
-first, the last 60; older ones are deleted). The newest is also `now/photo.jpg`, and
+first). When the whole site goes over 900 MB (Neocities' free plan is 1000 MB; set
+`SPACE_LIMIT_MB` in the config to change it), the oldest polaroids are deleted to make room, but
+the newest 10 always stay. `shorts.py tidy` runs that check on its own. The newest is also `now/photo.jpg`, and
 `updates.json` → `photo` has its time, caption and path.
 
 

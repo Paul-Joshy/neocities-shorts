@@ -92,7 +92,8 @@ def post(kind, text, dry):
     bar.done(f'✓ {kind} posted{" (dry run: nothing uploaded; files in " + tmp + ")" if dry else ""}: {text}')
 
 STACK = 'now/polaroids'      # folder on the site for the polaroids
-KEEP = 60                    # polaroids kept; older ones are deleted from the site
+SPACE_MB = 900               # when the whole site is bigger than this, the oldest polaroids go (Neocities' free plan is 1000 MB)
+MIN_KEEP = 10                # never delete the newest ten, whatever the space
 FONT = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'fonts', 'PatrickHand-Regular.ttf')
 
 STRIP_CHARS = 28        # a caption longer than this goes on a sticky note instead of the white strip
@@ -125,6 +126,24 @@ def polaroid(raw, out, caption, when):
 def too_long(caption):
     n = len(caption.split())
     return f'That caption is {n} words; keep it to {MAX_WORDS}.' if n > MAX_WORDS else ''
+
+def site_files(cfg):
+    """Every file on the site and its size in bytes, from the Neocities API."""
+    r = subprocess.run(['curl', '-sS', '--fail', '-H', f'Authorization: Bearer {cfg["NEOCITIES_API_KEY"]}',
+                        'https://neocities.org/api/list'], capture_output=True, text=True)
+    return {f['path']: f.get('size', 0) for f in json.loads(r.stdout)['files'] if not f['is_directory']}
+
+def make_room(cfg, photos, incoming=0):
+    """Split photos (newest first) into the ones to keep and the oldest ones to delete so the
+    site stays under SPACE_MB. incoming: bytes about to be uploaded. Returns (keep, drop, MB used after)."""
+    try: files = site_files(cfg)
+    except Exception: return photos, [], None                # can't check right now; delete nothing
+    limit = float(cfg.get('SPACE_LIMIT_MB') or SPACE_MB) * 1e6
+    total = sum(files.values()) + incoming
+    keep = list(photos); drop = []
+    while total > limit and len(keep) > MIN_KEEP:
+        old = keep.pop(); drop.append(old); total -= files.get(old['src'], 0)
+    return keep, drop, total / 1e6
 
 def delete(cfg, names, dry):
     if dry or not names: return
@@ -181,7 +200,7 @@ def photo(args, dry):
     updates = fetch(cfg, 'updates.json')
     path = f'{STACK}/{pid}.jpg'
     items = [{'id': pid, 'time': stamp, 'caption': caption, 'src': path, 'tag': tag}] + now.get('photos', [])
-    now['photos'], old = items[:KEEP], items[KEEP:]
+    now['photos'], old, _ = make_room(cfg, items, 2 * os.path.getsize(out)) if cfg['NEOCITIES_API_KEY'] else (items, [], None)
     updates['photo'] = {'time': stamp, 'caption': caption, 'src': path}
     json.dump(now, open(os.path.join(tmp, 'now.json'), 'w'), ensure_ascii=False)
     json.dump(updates, open(os.path.join(tmp, 'updates.json'), 'w'), ensure_ascii=False)
@@ -200,10 +219,25 @@ def show(kind):
     else:
         for t in fetch(cfg, 'thoughts.json')[:5]: print(f"{t['time'][:16].replace('T', ' ')}  {t['text']}")
 
+def tidy(dry):
+    """Delete the oldest polaroids if the site is over its space limit (run after every Mac publish)."""
+    cfg = config()
+    if not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY')
+    now = fetch(cfg, 'now.json')
+    keep, drop, used = make_room(cfg, now.get('photos', []))
+    if used is None: sys.exit('Could not read the site\'s file list; deleted nothing')
+    if not drop: print(f'✓ space ok: {used:.0f} MB used'); return
+    now['photos'] = keep
+    tmp = tempfile.mkdtemp(); json.dump(now, open(os.path.join(tmp, 'now.json'), 'w'), ensure_ascii=False)
+    upload(cfg, {'now.json': os.path.join(tmp, 'now.json')}, dry)
+    delete(cfg, [d['src'] for d in drop], dry)
+    print(f'✓ deleted the {len(drop)} oldest polaroid(s) to make room: {used:.0f} MB used' + (' (dry run)' if dry else ''))
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     dry = '--dry-run' in args; args = [a for a in args if a != '--dry-run']
     if args[:1] == ['photo']: photo(args[1:], dry); sys.exit()
+    if args[:1] == ['tidy']: tidy(dry); sys.exit()
     if not args or args[0] not in ('status', 'thought'): sys.exit(__doc__)
     kind, rest = args[0], args[1:]
     if rest[:1] in (['-l'], ['--list']): show(kind); sys.exit()
