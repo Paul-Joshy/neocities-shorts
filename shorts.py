@@ -95,17 +95,36 @@ STACK = 'now/polaroids'      # folder on the site for the polaroids
 KEEP = 60                    # polaroids kept; older ones are deleted from the site
 FONT = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'fonts', 'PatrickHand-Regular.ttf')
 
+STRIP_CHARS = 28        # a caption longer than this goes on a sticky note instead of the white strip
+MAX_WORDS = 25          # the most words a caption can have
+
 def polaroid(raw, out, caption, when):
-    """Square crop, a touch of warmth, a white frame, and the caption handwritten underneath."""
-    cap = caption if len(caption) <= 70 else caption[:69].rstrip() + '…'
-    size = 64 if len(cap) <= 26 else max(32, int(64 * 26 / len(cap)))
-    return subprocess.run(['magick', raw, '-auto-orient', '-strip', '-resize', '900x900^', '-gravity', 'center',
-                           '-extent', '900x900', '-modulate', '102,92', '-fill', '#f3e2c8', '-colorize', '6%',
-                           '-bordercolor', '#fbf9f3', '-border', '44', '-gravity', 'south', '-background', '#fbf9f3',
-                           '-splice', '0x190', '-font', FONT,
-                           '-fill', '#2b2b2b', '-pointsize', str(size), '-gravity', 'southwest', '-annotate', '+52+92', cap,
-                           '-fill', '#9a948a', '-pointsize', '38', '-gravity', 'southeast', '-annotate', '+52+48', when,
-                           '-quality', '84', out], capture_output=True, text=True)
+    """Square crop, a touch of warmth, a white frame, and the caption handwritten underneath.
+    A caption too long for the strip is written on a yellow sticky note stuck on the corner."""
+    short = len(caption) <= STRIP_CHARS
+    base = ['magick', raw, '-auto-orient', '-strip', '-resize', '900x900^', '-gravity', 'center',
+            '-extent', '900x900', '-modulate', '102,92', '-fill', '#f3e2c8', '-colorize', '6%',
+            '-bordercolor', '#fbf9f3', '-border', '44', '-gravity', 'south', '-background', '#fbf9f3',
+            '-splice', '0x190', '-font', FONT]
+    if short:
+        return subprocess.run(base + [
+            '-fill', '#2b2b2b', '-pointsize', '64', '-gravity', 'southwest', '-annotate', '+52+92', caption,
+            '-fill', '#9a948a', '-pointsize', '38', '-gravity', 'southeast', '-annotate', '+52+48', when,
+            '-quality', '84', out], capture_output=True, text=True)
+    note = ['(', '-size', '360x330', '-background', '#fff27a', '-fill', '#2b2b2b', '-font', FONT,
+            '-gravity', 'center', 'caption:' + caption, '-bordercolor', '#fff27a', '-border', '28x34',
+            '-gravity', 'north', '(', '-size', '416x30', 'gradient:#f5e45e-#fff27a', ')', '-composite',   # the sticky edge
+            '-background', 'none', '-rotate', '-5',
+            '(', '+clone', '-background', '#00000066', '-shadow', '60x7+5+8', ')', '+swap',
+            '-background', 'none', '-layers', 'merge', '+repage', ')']
+    return subprocess.run(base + [
+        '-fill', '#9a948a', '-pointsize', '38', '-gravity', 'southwest', '-annotate', '+52+70', when,
+        *note, '-gravity', 'southeast', '-geometry', '+18+28', '-composite',
+        '-quality', '84', out], capture_output=True, text=True)
+
+def too_long(caption):
+    n = len(caption.split())
+    return f'That caption is {n} words; keep it to {MAX_WORDS}.' if n > MAX_WORDS else ''
 
 def delete(cfg, names, dry):
     if dry or not names: return
@@ -116,8 +135,11 @@ def delete(cfg, names, dry):
 def ask_caption():
     if not sys.stdin.isatty(): return ''
     sys.stdout.write('\r\033[K')                            # clear the progress bar's line first
-    try: return input('Description (Enter to skip): ').strip()
-    except (EOFError, KeyboardInterrupt): print(); return ''
+    while True:
+        try: caption = input(f'Description, up to {MAX_WORDS} words (Enter to skip): ').strip()
+        except (EOFError, KeyboardInterrupt): print(); return ''
+        if not too_long(caption): return caption
+        print(too_long(caption) + ' Try again.')
 
 def photo(args, dry):
     """Take a photo (or use the image given), clean it, and post it: as the /now page's photo,
@@ -129,6 +151,7 @@ def photo(args, dry):
     words = [a for a in args if not a.startswith('-')]
     given = [w for w in words[:1] if os.path.isfile(os.path.expanduser(w))]   # an image to post instead
     caption = ' '.join(words[len(given):]).strip()
+    if too_long(caption): sys.exit(too_long(caption))
     bar = Bar(['taking the photo' if not given else 'reading the photo', 'cleaning it up', 'reading the site', 'uploading'])
     bar.next()
     if given:
