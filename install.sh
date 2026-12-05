@@ -12,7 +12,12 @@ ln -sf "$here/p" "$bin/p"
 ln -sf "$here/v" "$bin/v"
 ln -sf "$here/f" "$bin/f"
 ln -sf "$here/o" "$bin/o"
-ln -sf "$here/ss" "$bin/ss"     # Mac: grabs the screen; phone: posts the screenshot you took
+if [ "$(uname)" = Darwin ]; then ln -sf "$here/ss" "$bin/ss"   # grabs the screen
+else   # phone: posts the screenshot you took. Termux has its own ss (iproute2), so ours goes in
+       # ~/.local/bin, which must come before $PREFIX/bin in PATH; theirs stays as it was
+  [ -L "$bin/ss" ] && [ "$(readlink "$bin/ss")" = "$here/ss" ] && rm "$bin/ss"
+  mkdir -p "$HOME/.local/bin" && ln -sf "$here/ss" "$HOME/.local/bin/ss"
+fi
 [ "$(uname)" = Darwin ] && ln -sf "$here/cam" "$bin/cam"
 [ "$(uname)" = Darwin ] || ln -sf "$here/pm" "$bin/pm"   # note: shadows Android's pm (still at /system/bin/pm)
 cfg="$HOME/.config/neocities-shorts/config"

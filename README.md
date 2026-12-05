@@ -13,7 +13,8 @@ p at the beach                # words after any photo command become its descrip
 f ramen at home               # a food photo (main camera) with a 🍜 sticker
 o new jacket                  # an outfit photo (selfie camera; o -m for the main one) with a 👗 sticker
 ss                            # on a Mac: a screenshot of the whole screen (ss -i: drag over an area)
-ss                            # on the phone: posts the screenshot you just took (ss -n: waits for the next one)
+ss                            # on the phone: posts the screenshot you just took (ss -n: waits for the next one;
+                              #   installed in ~/.local/bin so Termux's own ss stays)
 cam                           # on a Mac: a photo from the webcam (brew install imagesnap)
 pm                            # the same with the main camera (shadows Android's pm, still at /system/bin/pm)
 ```
