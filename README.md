@@ -11,31 +11,29 @@ thought '$ ls -la'               # a shell one-liner (single quotes keep the $ s
 thought                          # show the latest five
 ```
 
-Each post shows a little progress bar: pulling, writing, committing, pushing, uploading.
+Each post shows a little progress bar: reading the site, writing, uploading.
 
 ## How it works
 
-Your site's git repo holds two plain-text files, `status.org` and `thoughts.org`
-(newest first, one `- <2026-12-05 Sat 16:20> text` line each). A post adds a line,
-commits and pushes, then uploads the small data files your site reads
-(`updates.json`, `thoughts.json`) straight to Neocities. Nothing else on the site is
-touched, so the computer that normally builds your site just pulls the change next time.
+Your site keeps its status and short thoughts in two small data files, `updates.json`
+and `thoughts.json`. A post reads them from your live site, adds your line, and uploads
+them back to Neocities. Nothing else on the site is touched, and there's no git or
+GitHub involved. If another computer normally builds your site, it can pick these posts
+up from the live files before its next build.
 
 ## Set up on Termux
 
 ```sh
-pkg install git python curl gh
-gh auth login && gh auth setup-git          # so git can push to your site repo
-gh repo clone you/your-site-repo ~/blog     # the repo with status.org and thoughts.org
+pkg install git python curl
 git clone https://github.com/Paul-Joshy/neocities-shorts ~/neocities-shorts
 ~/neocities-shorts/install.sh
 nano ~/.config/neocities-shorts/config      # fill in SITE_URL and NEOCITIES_API_KEY
 ```
 
 Your API key is on your Neocities site's settings page. It stays in the config file on
-your phone (readable only by you); it's never sent anywhere except Neocities.
+your phone (readable only by you), and is only ever sent to Neocities.
 
-Try it first without pushing or uploading:
+Try it first without uploading anything:
 
 ```sh
 thought --dry-run "hello from my phone"
@@ -43,8 +41,7 @@ thought --dry-run "hello from my phone"
 
 ## What your site needs
 
-This was written for a site whose pages read `updates.json` (a `status` object and a
-`posts` list) and `thoughts.json` (a list of `{id, time, text}`). If your site works
-differently, the two small functions at the bottom of `shorts.py` are the place to adapt.
+`updates.json` with a `status` object (`text`, `time`) and a `posts` list, and
+`thoughts.json`, a list of `{id, time, text}`, newest first, read by your pages.
 
 MIT licensed.

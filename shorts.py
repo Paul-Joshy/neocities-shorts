@@ -6,20 +6,16 @@ terminal (made for Termux), without rebuilding the site.
   thought "a short thought"  post a thought           thought   show the latest five
   thought '$ ls -la'         post a shell one-liner
 
-It edits status.org / thoughts.org in your site's git repo, commits and pushes, then
-uploads the small data files the site reads (updates.json, thoughts.json) straight to
-Neocities. Nothing else on the site is touched. Add --dry-run to try it without
-pushing or uploading.
+It reads the small data files your site uses (updates.json, thoughts.json), adds your
+post, and uploads them straight back to Neocities. Nothing else on the site is touched,
+and no git or GitHub is needed. Add --dry-run to try it without uploading.
 
 Settings, in ~/.config/neocities-shorts/config (KEY=value lines):
-  BLOG_REPO=~/blog                          your site's git repo (holds status.org, thoughts.org)
   SITE_URL=https://yoursite.neocities.org/
   NEOCITIES_API_KEY=...                     from your site's settings (or set it in the environment)
 """
 import datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 
-DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-LINE = re.compile(r'^- <([^>]+)> (.+)$')
 
 def config():
     cfg = {}
@@ -29,7 +25,6 @@ def config():
             if '=' in line and not line.lstrip().startswith('#'):
                 k, v = line.split('=', 1); cfg[k.strip()] = v.strip().strip('"')
     cfg['NEOCITIES_API_KEY'] = os.environ.get('NEOCITIES_API_KEY', cfg.get('NEOCITIES_API_KEY', ''))
-    cfg['BLOG_REPO'] = os.path.expanduser(cfg.get('BLOG_REPO', '~/blog'))
     cfg['SITE_URL'] = cfg.get('SITE_URL', '').rstrip('/') + '/'
     return cfg
 
@@ -45,26 +40,12 @@ class Bar:
         if self.tty: sys.stdout.write('\r\033[K')
         print(msg)
 
-def git(repo, *args):
-    r = subprocess.run(['git', '-C', repo, *args], capture_output=True, text=True)
-    if r.returncode: sys.exit(f'git {" ".join(args)} failed:\n{r.stderr.strip()}')
-    return r.stdout
+def fetch(cfg, name):
+    url = cfg['SITE_URL'] + f'{name}?t={int(dt.datetime.now().timestamp())}'
+    try: return json.load(urllib.request.urlopen(url, timeout=20))
+    except Exception as e: sys.exit(f'Could not read {url}: {e}')
 
-def entries(path):
-    if not os.path.exists(path): return []
-    return [(m.group(1), m.group(2).strip()) for m in map(LINE.match, open(path, encoding='utf-8')) if m]
-
-def stamp(now):     return f'{now:%Y-%m-%d} {DAYS[now.weekday()]} {now:%H:%M}'
-def parse(stamp_):  return dt.datetime.strptime(stamp_[:10] + stamp_[14:], '%Y-%m-%d %H:%M').astimezone()
-def iso(stamp_):    return parse(stamp_).strftime('%Y-%m-%dT%H:%M:%S%z')
-def tid(stamp_):    return parse(stamp_).strftime('t-%Y%m%d%H%M')
-
-def add_line(path, title, text):
-    """Add a line at the top of the list (newest first), keeping the header."""
-    lines = open(path, encoding='utf-8').read().splitlines() if os.path.exists(path) else [f'#+title: {title}', '']
-    first = next((i for i, l in enumerate(lines) if l.startswith('- <')), len(lines))
-    lines.insert(first, f'- <{stamp(dt.datetime.now().astimezone())}> {text}')
-    open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+def now_iso(): return dt.datetime.now().astimezone().strftime('%Y-%m-%dT%H:%M:%S%z')
 
 def upload(cfg, files, dry):
     if dry: return
@@ -77,44 +58,36 @@ def upload(cfg, files, dry):
 
 def post(kind, text, dry):
     cfg = config()
-    repo = cfg['BLOG_REPO']
-    if not os.path.isdir(os.path.join(repo, '.git')): sys.exit(f'{repo} is not a git repo; set BLOG_REPO in the config')
     if not dry and not cfg['NEOCITIES_API_KEY']: sys.exit('No NEOCITIES_API_KEY; add it to ~/.config/neocities-shorts/config')
     if not cfg['SITE_URL'].startswith('http'): sys.exit('Set SITE_URL in ~/.config/neocities-shorts/config')
-    org = os.path.join(repo, 'status.org' if kind == 'status' else 'thoughts.org')
-    bar = Bar(['pulling', 'writing', 'committing', 'pushing', 'uploading'])
-    bar.next(); git(repo, 'pull', '--rebase', '--autostash', '-q')
-    bar.next(); add_line(org, 'Status history' if kind == 'status' else 'Showerthoughts', text)
-    bar.next(); git(repo, 'add', os.path.basename(org)); git(repo, 'commit', '-q', '-m', f'{kind} from the phone')
+    bar = Bar(['reading the site', 'writing', 'uploading'])
+    bar.next(); updates = fetch(cfg, 'updates.json')
+    thoughts = fetch(cfg, 'thoughts.json') if kind == 'thought' else None
     bar.next()
-    if not dry: git(repo, 'push', '-q')
-    bar.next()
-    # the data files the site reads
-    tmp = tempfile.mkdtemp()
-    updates = json.load(urllib.request.urlopen(cfg['SITE_URL'] + f'updates.json?t={int(dt.datetime.now().timestamp())}'))
-    files = {}
+    tmp = tempfile.mkdtemp(); files = {}
+    when = now_iso()
     if kind == 'status':
-        when, said = entries(org)[0]
-        updates['status'] = {'text': said, 'time': iso(when)}
+        updates['status'] = {'text': text, 'time': when}
     else:
-        thoughts = [{'id': tid(w), 'time': iso(w), 'text': t} for w, t in entries(org)]
+        new = {'id': dt.datetime.now().strftime('t-%Y%m%d%H%M'), 'time': when, 'text': text}
+        thoughts = [new] + [t for t in thoughts if t.get('id') != new['id']]
         json.dump(thoughts, open(os.path.join(tmp, 'thoughts.json'), 'w'), ensure_ascii=False)
         files['thoughts.json'] = os.path.join(tmp, 'thoughts.json')
-        newest = thoughts[0]
-        entry = {'section': 'Showerthoughts', 'title': newest['text'][:69] + ('…' if len(newest['text']) > 69 else ''),
-                 'url': cfg['SITE_URL'] + 'showerthoughts.html#' + newest['id'], 'date': newest['time']}
+        entry = {'section': 'Showerthoughts', 'title': text[:69] + ('…' if len(text) > 69 else ''),
+                 'url': cfg['SITE_URL'] + 'showerthoughts.html#' + new['id'], 'date': when}
         updates['posts'] = [p for p in updates.get('posts', []) if p.get('section') != 'Showerthoughts'] + [entry]
     json.dump(updates, open(os.path.join(tmp, 'updates.json'), 'w'), ensure_ascii=False)
     files['updates.json'] = os.path.join(tmp, 'updates.json')
-    upload(cfg, files, dry)
-    bar.done(f'✓ {kind} posted{" (dry run: not pushed or uploaded; files in " + tmp + ")" if dry else ""}: {text}')
+    bar.next(); upload(cfg, files, dry)
+    bar.done(f'✓ {kind} posted{" (dry run: nothing uploaded; files in " + tmp + ")" if dry else ""}: {text}')
 
 def show(kind):
     cfg = config()
-    subprocess.run(['git', '-C', cfg['BLOG_REPO'], 'pull', '--rebase', '--autostash', '-q'], capture_output=True)
-    items = entries(os.path.join(cfg['BLOG_REPO'], 'status.org' if kind == 'status' else 'thoughts.org'))
-    if not items: print(f'no {kind} yet'); return
-    for when, text in items[:1 if kind == 'status' else 5]: print(f'{when}  {text}')
+    if kind == 'status':
+        s = fetch(cfg, 'updates.json').get('status')
+        print(f"{s['time'][:16].replace('T', ' ')}  {s['text']}" if s else 'no status yet')
+    else:
+        for t in fetch(cfg, 'thoughts.json')[:5]: print(f"{t['time'][:16].replace('T', ' ')}  {t['text']}")
 
 if __name__ == '__main__':
     args = sys.argv[1:]

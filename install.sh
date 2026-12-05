@@ -10,7 +10,6 @@ cfg="$HOME/.config/neocities-shorts/config"
 if [ ! -f "$cfg" ]; then
   cat > "$cfg" <<'CFG'
 # neocities-shorts settings
-BLOG_REPO=~/blog
 SITE_URL=https://yoursite.neocities.org/
 NEOCITIES_API_KEY=
 CFG
