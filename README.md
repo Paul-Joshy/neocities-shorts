@@ -18,6 +18,10 @@ pm                            # the same with the main camera (shadows Android's
 
 Each post shows a little progress bar: reading the site, writing, uploading.
 
+## Voice notes
+
+`v` opens a little recorder in your terminal, with mpv-style keys: `space` record / pause / resume, `s` stop, `p` play it back, `enter` send (asks for a title), `d` discard, `q` quit. Free Neocities sites can't hold audio, so recordings go to the [Internet Archive](https://archive.org) (free; get upload keys at archive.org/account/s3.php and put them in the config as `IA_ACCESS`, `IA_SECRET`, plus an `IA_PREFIX` like `yourname-voice`). Your site's `voice.json` gets a new entry so the recording shows up on your page. Needs `pkg install ffmpeg` and the Termux:API app with microphone permission.
+
 ## How it works
 
 Your site keeps its status and short thoughts in two small data files, `updates.json`

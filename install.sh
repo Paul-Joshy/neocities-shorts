@@ -9,6 +9,7 @@ ln -sf "$here/thought" "$bin/thought"
 ln -sf "$here/thought" "$bin/t"
 ln -sf "$here/status" "$bin/s"
 ln -sf "$here/p" "$bin/p"
+ln -sf "$here/v" "$bin/v"
 [ "$(uname)" = Darwin ] && ln -sf "$here/ss" "$bin/ss" && ln -sf "$here/cam" "$bin/cam"
 [ "$(uname)" = Darwin ] || ln -sf "$here/pm" "$bin/pm"   # note: shadows Android's pm (still at /system/bin/pm)
 cfg="$HOME/.config/neocities-shorts/config"
@@ -17,8 +18,12 @@ if [ ! -f "$cfg" ]; then
 # neocities-shorts settings
 SITE_URL=https://yoursite.neocities.org/
 NEOCITIES_API_KEY=
+# for v (voice notes), from archive.org/account/s3.php
+IA_ACCESS=
+IA_SECRET=
+IA_PREFIX=yourname-voice
 CFG
   chmod 600 "$cfg"
   echo "Created $cfg: fill in SITE_URL and NEOCITIES_API_KEY."
 fi
-echo "Installed: s / status, t / thought, p (selfie) / pm (main camera) (in $bin)"
+echo "Installed: s / status, t / thought, v (voice), p (selfie) / pm (main camera) (in $bin)"
